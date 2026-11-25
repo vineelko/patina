@@ -323,6 +323,16 @@ request.
 > **Guidance:**
 > Send ready to lock before Exit Boot Services, or the memory policy is never locked.
 
+#### 7.3 SMI Handler Profile
+
+The supervisor does not serve `gSmiHandlerProfileGuid`. When the platform builds its user core with
+`MmUserCore::new_with_smi_handler_profile()`, the user core serves it on the user channel instead (see
+[User Core](../mm/user_core.md#smi-handler-profile)). MM child dispatchers report their hardware handlers only when they
+link `StandaloneMmSmiHandlerProfileLib`.
+
+> **Guidance:**
+> Enable the profile only in debug or test builds, and send profile requests on the user channel.
+
 ### 8. Known Limitations
 
 | Limitation                                  | Detail                                                                                     |

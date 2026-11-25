@@ -168,6 +168,34 @@ at lock", including itself.
 Each protocol is installed with a null interface on a new handle, so drivers can wait on it with a depex or a protocol
 notification. A failed "once" install is retried on the next event.
 
+## SMI Handler Profile
+
+A platform that builds its core with `MmUserCore::new_with_smi_handler_profile()` gets the EDK II SMI handler profile
+(`gSmiHandlerProfileGuid`), which `MmiHandlerProfileAuditTestApp` and the MMI handler audit read. The profile lists the
+MM attack surface, so enable it only in debug or test builds, as `PcdSmiHandlerProfilePropertyMask` does for the C
+supervisor.
+
+1. `StartUserCore` installs `SMI_HANDLER_PROFILE_PROTOCOL`. MM child dispatchers built with
+   `StandaloneMmSmiHandlerProfileLib` use it to report the hardware handlers they register and unregister.
+2. The ready-to-lock handler, after it installs `MM_READY_TO_LOCK_PROTOCOL_GUID`, registers the profile handler for
+   `gSmiHandlerProfileGuid` and takes a snapshot. Handlers registered later are not listed.
+3. Non-MM code reads the snapshot on the user channel with `GET_INFO` and `GET_DATA_BY_OFFSET`.
+
+The snapshot uses the `SmiHandlerProfile.h` layout: one image record for the user core and each driver, then one
+handler record each for the root handlers, every GUID handler type and every hardware handler type. A handler's image
+is the image whose range holds the handler address.
+
+| Behavior              | C MM supervisor                        | User core                                                     |
+| --------------------- | -------------------------------------- | ------------------------------------------------------------- |
+| Channel               | Supervisor channel                     | User channel                                                  |
+| `GET_DATA_BY_OFFSET`  | Writes to `DataBuffer` outside MMRAM   | Writes right after the parameter; `DataBuffer` is ignored     |
+| Chunk size            | `DataSize`                             | `DataSize`, cut to the space left in the communication buffer |
+| Root and GUID callers | Return address of `MmiHandlerRegister` | The handler address                                           |
+| Supervisor image      | Listed, with the core handlers         | Not listed; the core handlers belong to the user core image   |
+
+`MmiHandlerProfileAuditTestApp` already points `DataBuffer` right after the parameter, so it reads the same bytes.
+It must send the request on the user channel.
+
 ## Memory
 
 Page requests become `AllocPage` syscalls (runtime services data, any address) and frees become `FreePage` syscalls,

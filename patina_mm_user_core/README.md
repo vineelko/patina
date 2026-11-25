@@ -89,6 +89,22 @@ pub extern "efiapi" fn mm_user_main(op_code: u64, arg1: u64, arg2: u64) -> u64 {
 }
 ```
 
+### SMI Handler Profile
+
+To report the MM images and MMI handlers to `MmiHandlerProfileAuditTestApp`, build the core with the SMI handler
+profile. The profile describes the MM attack surface, so enable it only in debug or test builds:
+
+```rust
+static USER_CORE: MmUserCore = if cfg!(debug_assertions) {
+    MmUserCore::new_with_smi_handler_profile()
+} else {
+    MmUserCore::new()
+};
+```
+
+See [SMI Handler Profile](https://opendevicepartnership.github.io/patina/mm/user_core.html#smi-handler-profile) in the
+Patina book for details.
+
 ## License
 
 Copyright (c) Microsoft Corporation.
