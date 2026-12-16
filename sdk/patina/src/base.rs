@@ -11,6 +11,7 @@
 use crate::base::error::EfiError;
 use crate::standard::efi;
 
+pub mod aligned_memory_range;
 pub mod c_ptr;
 pub mod crc32;
 pub mod driver;

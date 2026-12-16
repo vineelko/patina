@@ -14,7 +14,7 @@ use spin::Mutex;
 
 use patina::standard::efi;
 
-use patina::{BinaryGuid, MemoryRange, MemoryRangeError, UEFI_PAGE_SIZE};
+use patina::{AlignedMemoryRange, BinaryGuid, MemoryRange, MemoryRangeError};
 use patina_paging::{MemoryAttributes, PageTable, PtError};
 
 use patina::management_mode::protocol::mm_supervisor_request::{
@@ -482,7 +482,7 @@ fn process_unblock_mem<C: UnblockMemoryContext>(comm_buffer: &[u8], context: &C)
         Err(status) => return status,
     };
 
-    if context.overlaps_mmram(&range) {
+    if context.overlaps_mmram(&range.into()) {
         log::error!("UNBLOCK_MEM: region {range} overlaps with MMRAM");
         return efi::Status::SECURITY_VIOLATION;
     }
@@ -505,7 +505,7 @@ fn process_unblock_mem<C: UnblockMemoryContext>(comm_buffer: &[u8], context: &C)
     }
 
     if let Err(error) = context.update_page_table(&params) {
-        if !context.remove_unblocked_memory(&range, params.attributes()) {
+        if !context.remove_unblocked_memory(&range.into(), params.attributes()) {
             log::error!("UNBLOCK_MEM: failed to roll back tracker entry for {range}");
         }
 
@@ -545,7 +545,9 @@ fn parse_unblock_request(comm_buffer: &[u8]) -> Result<MmSupervisorUnblockMemory
 /// - `PhysicalStart` is not null and is page aligned.
 /// - The page count fits the `u32` the tracker records.
 /// - The page count is not zero and the range does not wrap the address space.
-pub(crate) fn validate_unblock_request(params: &MmSupervisorUnblockMemoryParams) -> Result<MemoryRange, efi::Status> {
+pub(crate) fn validate_unblock_request(
+    params: &MmSupervisorUnblockMemoryParams,
+) -> Result<AlignedMemoryRange, efi::Status> {
     let physical_start = params.memory_descriptor.physical_start;
     let number_of_pages = params.memory_descriptor.number_of_pages;
 
@@ -559,19 +561,18 @@ pub(crate) fn validate_unblock_request(params: &MmSupervisorUnblockMemoryParams)
         return Err(efi::Status::INVALID_PARAMETER);
     }
 
-    if !physical_start.is_multiple_of(UEFI_PAGE_SIZE as u64) {
-        log::error!("UNBLOCK_MEM: PhysicalStart 0x{physical_start:016x} is not page-aligned");
-        return Err(efi::Status::INVALID_PARAMETER);
-    }
-
     // The tracker records page counts as `u32`.
     if number_of_pages > u64::from(u32::MAX) {
         log::error!("UNBLOCK_MEM: {number_of_pages} pages exceeds the {} pages one entry can track", u32::MAX);
         return Err(efi::Status::INVALID_PARAMETER);
     }
 
-    match MemoryRange::from_pages(physical_start, number_of_pages) {
+    match AlignedMemoryRange::from_pages(physical_start, number_of_pages) {
         Ok(range) => Ok(range),
+        Err(MemoryRangeError::InvalidAlignment) => {
+            log::error!("UNBLOCK_MEM: PhysicalStart 0x{physical_start:016x} is not page-aligned");
+            Err(efi::Status::INVALID_PARAMETER)
+        }
         Err(err) => {
             log::error!("UNBLOCK_MEM: {number_of_pages} pages at 0x{physical_start:016x} is not a valid range: {err}");
             Err(efi::Status::INVALID_PARAMETER)
@@ -590,6 +591,7 @@ mod tests {
     use crate::test_support::{self, PageAlignedMemory};
 
     use super::*;
+    use patina::UEFI_PAGE_SIZE;
 
     const REQUEST_SIZE: usize = MmSupervisorRequestHeader::SIZE + MmSupervisorUnblockMemoryParams::SIZE;
     const MEMORY_DESCRIPTOR_PHYSICAL_START_OFFSET: usize = 8;

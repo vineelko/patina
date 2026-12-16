@@ -19,6 +19,7 @@ extern crate alloc;
 // The base module gets republished from the root to flatten dependencies for common structures.
 // Additionally, certain types will also be directly exposed from the root for convenience.
 mod base;
+pub use aligned_memory_range::AlignedMemoryRange;
 pub use base::*;
 pub use guid::{BinaryGuid, Guid, GuidError, OwnedGuid};
 pub use memory_range::{MemoryRange, MemoryRangeError};

@@ -9,7 +9,7 @@
 use alloc::boxed::Box;
 use patina::standard::efi;
 use patina::{
-    MemoryRange, UEFI_PAGE_SIZE,
+    AlignedMemoryRange, MemoryRange, MemoryRangeError, UEFI_PAGE_SIZE,
     component::service::{
         IntoService, Service,
         memory::{
@@ -25,7 +25,7 @@ use patina_test::{patina_test, u_assert, u_assert_eq};
 use crate::{
     GCD,
     allocator::{core_allocate_pages, core_free_pages},
-    dxe_services,
+    dxe_services, gcd,
 };
 
 /// Structure for wrapper rust allocator APIs.
@@ -113,13 +113,7 @@ impl MemoryManager for CoreMemoryManager {
         access: AccessType,
         caching: Option<CachingType>,
     ) -> Result<(), MemoryError> {
-        if page_count == 0 {
-            return Err(MemoryError::InvalidPageCount);
-        }
-
-        if !address.is_multiple_of(UEFI_PAGE_SIZE) {
-            return Err(MemoryError::UnalignedAddress);
-        }
+        let range = requested_pages(address, page_count)?;
 
         let access_attributes = match access {
             AccessType::NoAccess => efi::MEMORY_RP,
@@ -138,15 +132,12 @@ impl MemoryManager for CoreMemoryManager {
             None => None,
         };
 
-        let range =
-            MemoryRange::from_pages(address as u64, page_count as u64).map_err(|_| MemoryError::InvalidAddress)?;
-
-        for desc_result in GCD.iter(range) {
+        for desc_result in GCD.iter(range.into()) {
             let desc = desc_result.map_err(|_| MemoryError::InternalError)?;
             let Ok(desc_range) = MemoryRange::try_from(&desc) else {
                 continue;
             };
-            let Ok(current_range) = desc_range.intersection(&range) else {
+            let Ok(current_range) = desc_range.intersection(&range.into()) else {
                 continue;
             };
 
@@ -160,7 +151,8 @@ impl MemoryManager for CoreMemoryManager {
                 new_attributes |= cache_attributes;
             }
 
-            dxe_services::core_set_memory_space_attributes(current_range, new_attributes)
+            gcd::page_aligned(current_range)
+                .and_then(|current_range| dxe_services::core_set_memory_space_attributes(current_range, new_attributes))
                 .map_err(|_| MemoryError::InternalError)?;
         }
 
@@ -168,19 +160,11 @@ impl MemoryManager for CoreMemoryManager {
     }
 
     fn get_page_attributes(&self, address: usize, page_count: usize) -> Result<(AccessType, CachingType), MemoryError> {
-        if page_count == 0 {
-            return Err(MemoryError::InvalidPageCount);
-        }
-
-        if !address.is_multiple_of(UEFI_PAGE_SIZE) {
-            return Err(MemoryError::UnalignedAddress);
-        }
-
-        let range =
-            MemoryRange::from_pages(address as u64, page_count as u64).map_err(|_| MemoryError::InvalidAddress)?;
+        let range = requested_pages(address, page_count)?;
         let attributes = match dxe_services::core_get_memory_space_descriptor(range.base()) {
             Ok(descriptor) => {
-                if !MemoryRange::try_from(&descriptor).is_ok_and(|desc_range| desc_range.contains_range(&range)) {
+                if !MemoryRange::try_from(&descriptor).is_ok_and(|desc_range| desc_range.contains_range(&range.into()))
+                {
                     log::error!("Inconsistent attributes for {range}");
                     return Err(MemoryError::InconsistentRangeAttributes);
                 }
@@ -197,6 +181,15 @@ impl MemoryManager for CoreMemoryManager {
             CachingType::from_efi_attributes(attributes).unwrap_or(CachingType::WriteBack),
         ))
     }
+}
+
+/// Builds the pages that a page attribute request covers.
+fn requested_pages(address: usize, page_count: usize) -> Result<AlignedMemoryRange, MemoryError> {
+    AlignedMemoryRange::from_pages(address as u64, page_count as u64).map_err(|err| match err {
+        MemoryRangeError::Empty => MemoryError::InvalidPageCount,
+        MemoryRangeError::InvalidAlignment => MemoryError::UnalignedAddress,
+        _ => MemoryError::InvalidAddress,
+    })
 }
 
 fn allow_allocations_for_type(memory_type: EfiMemoryType) -> Result<(), MemoryError> {
@@ -367,5 +360,13 @@ mod tests {
                 Err(MemoryError::InvalidAddress)
             ));
         });
+    }
+
+    #[test]
+    fn test_core_memory_manager_requested_pages_errors() {
+        assert!(matches!(requested_pages(0x1000, 0), Err(MemoryError::InvalidPageCount)));
+        assert!(matches!(requested_pages(0x1800, 1), Err(MemoryError::UnalignedAddress)));
+        assert!(matches!(requested_pages(0x1000, usize::MAX / UEFI_PAGE_SIZE), Err(MemoryError::InvalidAddress)));
+        assert_eq!(requested_pages(0x1000, 2).map(MemoryRange::from).ok(), MemoryRange::new(0x1000, 0x2000).ok());
     }
 }
