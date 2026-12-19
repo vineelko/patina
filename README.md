@@ -1,8 +1,10 @@
-<div align="center">
-
-# ![Patina](docs/src/media/patina-banner.svg)
-
-</div>
+<!-- markdownlint-disable MD041 MD033 -->
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/src/media/patina-banner-dark.svg">
+  <source media="(prefers-color-scheme: light)" srcset="docs/src/media/patina-banner.svg">
+  <img alt="Patina" width="750" src="docs/src/media/patina-banner.svg">
+</picture>
+<!-- markdownlint-enable MD041 MD033 -->
 
 [![release]][_release]
 [![commit]][_commit]

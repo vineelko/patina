@@ -54,7 +54,7 @@
 <stop offset="100%" stop-color="#fffefa" stop-opacity="1"/>
 </linearGradient>
 <clipPath id="outline"><path d="M363 228C391 97 274 2 178 15C89 23 13 103 7 211C1 314 92 421 231 426C369 431 493 314 502 199Q503 168 427 196Z"/></clipPath>
-</defs><rect width="428" height="100" fill="white"/>
+</defs>
 <g id="nautilus" transform="translate(14.5 5) scale(.205)">
 <g clip-path="url(#outline)">
 <rect width="510" height="440" fill="url(#ember)"/>
