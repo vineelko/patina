@@ -1,6 +1,6 @@
 <div align="center">
 
-# ![Patina](docs/src/media/patina-banner.png)
+# ![Patina](docs/src/media/patina-banner.svg)
 
 </div>
 
