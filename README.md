@@ -1,4 +1,4 @@
-# Patina
+# ![Patina](docs/src/media/patina-banner.png)
 
 [![release]][_release]
 [![commit]][_commit]
