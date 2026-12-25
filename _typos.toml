@@ -1,0 +1,53 @@
+# @file _typos.toml
+#
+# Configuration for the typos spell checker (https://github.com/crate-ci/typos).
+#
+##
+# Copyright (c) Microsoft Corporation
+# SPDX-License-Identifier: Apache-2.0
+##
+# cspell:ignore soemthing
+
+[files]
+extend-exclude = [
+  "**/contributors.md",
+  "**/docs/mermaid.min.js",
+  "**/patina_debugger/src/arch/xml/**",
+  "supply-chain/**",
+]
+
+[default]
+extend-ignore-re = [
+  # Box-drawing tables in READMEs cut words off at cell boundaries.
+  "(?m)^\\s*│.*$",
+  # Byte and string literals used as test data.
+  "b\"abd\"",
+  "b\"ineI\"",
+  "\"caf\\\\u\\{e9\\}\"",
+  # Example of a rename that fixes a misspelling.
+  "do_soemthing",
+]
+
+[default.extend-identifiers]
+EFI_HOB_RESOURCE_DESCRIPTORs = "EFI_HOB_RESOURCE_DESCRIPTORs"
+GUIDed = "GUIDed"
+sav_slot = "sav_slot"
+SMM_ALOC_PAGE = "SMM_ALOC_PAGE"
+SMM_ALOC_POOL = "SMM_ALOC_POOL"
+TcgMor = "TcgMor"
+
+[default.extend-words]
+# AArch64 TLBI ALLE1/ALLE2/ALLE3 operations.
+alle = "alle"
+# WinDbg access breakpoint command.
+ba = "ba"
+# Local APIC ExtINT delivery mode.
+extint = "extint"
+# x86 Interrupt Stack Table.
+ist = "ist"
+mis = "mis"
+ratatui = "ratatui"
+# AArch64 HCR_EL2.TGE (Trap General Exceptions).
+tge = "tge"
+# 16550 UART Transmitter Holding Register.
+thr = "thr"

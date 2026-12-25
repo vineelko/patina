@@ -1,0 +1,47 @@
+# @file spell-check-trial.yml
+#
+# Trial workflow that runs typos next to the existing cspell check so their
+# results and run times can be compared.
+#
+##
+# Copyright (c) Microsoft Corporation.
+# SPDX-License-Identifier: Apache-2.0
+##
+name: Spell Check Trial
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - typos-trial
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  typos:
+    name: typos
+    runs-on: ubuntu-latest
+    steps:
+      - name: ✅ Checkout Repository ✅
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: 🔤 Check Spelling (typos) 🔤
+        uses: crate-ci/typos@530a344fe896d73d3051f14d9985d10463c95fba # v1.53.0
+
+  cspell:
+    name: cspell
+    runs-on: ubuntu-latest
+    steps:
+      - name: ✅ Checkout Repository ✅
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # Same step and settings as patina-devops CiWorkflow.yml.
+      - name: 🔤 Check Spelling (cspell) 🔤
+        uses: streetsidesoftware/cspell-action@6775881c37fa4d293f36b318316d59d03c839b39 # v9.3.0
+        with:
+          treat_flagged_words_as_errors: true
+          strict: true
+          inline: warning
+          incremental_files_only: false
