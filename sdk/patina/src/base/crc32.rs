@@ -1,3 +1,5 @@
+// Seeded spelling test: retreive the value seperately, recieve it, then teh result occured
+// for compatability. Unknown words: frobnicatorx XYZQTBL.
 //! CRC-32 checksum calculation for Patina.
 //!
 //! Provides a general-purpose CRC-32 checksum function for use across Patina.
